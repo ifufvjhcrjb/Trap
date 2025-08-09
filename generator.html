@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trap Link Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f6f7fb;
+      margin: 0;
+      padding: 40px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .card {
+      background: #fff;
+      padding: 22px;
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 720px;
+    }
+    h2 { margin: 0 0 10px 0; }
+    label { display:block; margin-top:12px; font-weight:600; color:#333; }
+    input[type="text"]{
+      width: calc(100% - 12px);
+      padding:10px;
+      margin-top:8px;
+      border:1px solid #ddd;
+      border-radius:6px;
+      font-size:14px;
+    }
+    .controls {
+      margin-top:14px;
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+    }
+    button {
+      padding:10px 14px;
+      border: none;
+      border-radius:8px;
+      background:#2563eb;
+      color:#fff;
+      cursor:pointer;
+      font-size:14px;
+    }
+    button.secondary { background:#6b7280; }
+    .result-wrap { margin-top:16px; display:flex; gap:8px; align-items:center; }
+    .result-input {
+      flex:1;
+      padding:10px;
+      border-radius:6px;
+      border:1px solid #e5e7eb;
+      font-size:13px;
+      background:#f8fafc;
+      word-break:break-all;
+    }
+    .note { margin-top:12px; color:#555; font-size:13px; }
+    .copied { color: #059669; margin-left:8px; font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Trap Link Generator</h2>
+    <p>Masukkan link TikTok target lalu tekan <strong>Generate</strong>. Link hasil bisa langsung disalin atau dibuka.</p>
+
+    <label for="tiktokLink">Link TikTok target</label>
+    <input id="tiktokLink" type="text" placeholder="https://www.tiktok.com/@username/video/123456..." />
+
+    <div class="controls">
+      <button id="btnGenerate">Generate</button>
+      <button id="btnClear" class="secondary">Clear</button>
+    </div>
+
+    <div class="result-wrap" style="display:none; margin-top:14px;">
+      <input id="resultLink" class="result-input" type="text" readonly />
+      <button id="btnCopy">Copy</button>
+      <button id="btnOpen" class="secondary">Open</button>
+      <span id="copiedMsg" class="copied" style="display:none">Copied!</span>
+    </div>
+
+    <div class="note">
+      <strong>Catatan:</strong> Setelah link dibuka, halaman trap akan meminta izin lokasi. Jika pengunjung menyetujui, lokasi akan dikirim ke Telegram kemudian diarahkan ke video TikTok.
+    </div>
+  </div>
+
+<script>
+  const btnGenerate = document.getElementById('btnGenerate');
+  const btnClear = document.getElementById('btnClear');
+  const tiktokInput = document.getElementById('tiktokLink');
+  const resultWrap = document.querySelector('.result-wrap');
+  const resultLinkInput = document.getElementById('resultLink');
+  const btnCopy = document.getElementById('btnCopy');
+  const btnOpen = document.getElementById('btnOpen');
+  const copiedMsg = document.getElementById('copiedMsg');
+
+  function makeTrapLink(targetUrl) {
+    const encoded = encodeURIComponent(targetUrl);
+    // gunakan origin supaya cocok saat di-host (GitHub Pages / Netlify)
+    const base = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '');
+    // asumsikan trap.html ada di folder yang sama
+    return base + '/trap.html?target=' + encoded;
+  }
+
+  btnGenerate.addEventListener('click', () => {
+    const link = tiktokInput.value.trim();
+    if (!link) {
+      alert('Masukkan link TikTok dahulu.');
+      return;
+    }
+    try {
+      // validasi sederhana URL
+      new URL(link);
+    } catch(e) {
+      if (!/^https?:\/\//i.test(link)) {
+        alert('Format link tidak valid. Pastikan dimulai dengan http:// atau https://');
+        return;
+      }
+    }
+    const trap = makeTrapLink(link);
+    resultLinkInput.value = trap;
+    resultWrap.style.display = 'flex';
+    copiedMsg.style.display = 'none';
+    // auto-select agar user bisa Ctrl+C jika ingin
+    resultLinkInput.select();
+  });
+
+  btnClear.addEventListener('click', () => {
+    tiktokInput.value = '';
+    resultLinkInput.value = '';
+    resultWrap.style.display = 'none';
+    copiedMsg.style.display = 'none';
+  });
+
+  btnCopy.addEventListener('click', async () => {
+    const text = resultLinkInput.value;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      copiedMsg.style.display = 'inline';
+      // sembunyikan pesan setelah 1.8 detik
+      setTimeout(()=> copiedMsg.style.display = 'none', 1800);
+    } catch (e) {
+      // fallback manual select + execCommand
+      resultLinkInput.select();
+      try {
+        document.execCommand('copy');
+        copiedMsg.style.display = 'inline';
+        setTimeout(()=> copiedMsg.style.display = 'none', 1800);
+      } catch(err) {
+        alert('Gagal copy otomatis. Silakan salin manual (Ctrl+C).');
+      }
+    }
+  });
+
+  btnOpen.addEventListener('click', () => {
+    const url = resultLinkInput.value;
+    if (!url) return;
+    window.open(url, '_blank');
+  });
+
+  // Enter juga memicu generate
+  tiktokInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') btnGenerate.click();
+  });
+</script>
+</body>
+</html>
